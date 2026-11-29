@@ -1324,12 +1324,12 @@ INSERT INTO Venta (fecha, concepto, tipo, total) VALUES
 -- 9. PARTIDOS, PRECIOS, ABONOS, ACCIONES Y RESERVAS FINALES
 --------------------------------------------------------------------------------
 INSERT INTO "Partido" ("id_partido","fecha","hora_inicio","hora_fin","id_local","id_visitante","id_instalacion","dia_del_club","precio_abonado") VALUES
-(1,'2026-11-21','21:00:00','23:00:00',1,2,1,0,NULL),
-(2,'2026-11-27','18:30:00','20:30:00',3,4,2,0,NULL),
-(3,'2026-11-29','19:30:00','22:30:00',5,6,2,0,NULL),
+(1,'2026-12-05','21:00:00','23:00:00',1,2,1,0,NULL),
+(2,'2026-12-05','18:30:00','20:30:00',3,4,2,0,NULL),
+(3,'2026-12-25','19:30:00','22:30:00',5,6,2,0,NULL),
 (4,'2026-12-13','14:30:00','16:30:00',2,8,3,0,NULL),
 (5,'2026-12-10','18:00:00','20:00:00',3,5,1,1,10.0),
-(6,'2026-11-17','20:00:00','22:00:00',3,6,1,0,NULL);
+(6,'2026-12-17','20:00:00','22:00:00',3,6,1,0,NULL);
 
 INSERT INTO "PrecioSeccion" ("id_partido", "seccion", "precio")
 SELECT p.id_partido, s.nombre, s.base + 
@@ -1432,7 +1432,7 @@ INSERT INTO "FranjaHoraria" ("dni_jugador", "fecha", "hora_inicio", "hora_fin")
 VALUES ('93000002B', '2026-11-20', '13:00', '14:00');
 
 INSERT INTO "Entrenamiento" ("fecha", "hora_inicio", "hora_fin", "id_equipo", "id_instalacion") 
-VALUES ('2026-11-20', '16:00', '17:30', 2, 1);
+VALUES ('2026-12-05', '09:00', '12:30', 3, 1);
 
 INSERT INTO "Partido" ("fecha", "hora_inicio", "hora_fin", "id_local", "id_visitante", "id_instalacion") 
 VALUES ('2026-11-20', '19:30', '21:30', 3, 5, 1);
