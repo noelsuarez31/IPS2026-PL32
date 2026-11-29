@@ -35,6 +35,11 @@ import giis.demo.ui.login.VentanaPrincipal;
 import giis.demo.util.SwingUtil;
 import giis.demo.util.UnexpectedException;
 
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JComboBox;
+import giis.demo.model.empleado.Posicion;
+import giis.demo.model.horarios.FiltroCargo;
+
 public class VentanaHorarioEspecifico extends JFrame {
 
 	private static final long serialVersionUID = 1L;
@@ -70,9 +75,21 @@ public class VentanaHorarioEspecifico extends JFrame {
 	private JScrollPane scrollPaneHorarioEspecifico;
 	private JLabel lblHorariosEspecificos;
 
-	public VentanaHorarioEspecifico(VentanaPrincipal vp) {
-		this.vp = vp;
-		this.ghe = vp.getGestionHorariosEspecificos();
+	private JComboBox<String> cbCargo;
+    private List<Posicion> cargos;
+    private Posicion cargoInicial;
+
+    public VentanaHorarioEspecifico(VentanaPrincipal vp) {
+        this(vp, null);
+    }
+
+    /**
+     * @param cargoInicial Cargo con el que se abre filtrada la lista de empleados; null para mostrar todos
+     */
+    public VentanaHorarioEspecifico(VentanaPrincipal vp, Posicion cargoInicial) {
+        this.vp = vp;
+        this.cargoInicial = cargoInicial;
+        this.ghe = vp.getGestionHorariosEspecificos();
 
 		setTitle("Añadir Horario de Día Específico");
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -103,7 +120,7 @@ public class VentanaHorarioEspecifico extends JFrame {
 
 		// Columna izquierda: Tabla empleados
 		JPanel panelIzquierdo = new JPanel(new BorderLayout(0, 5));
-		panelIzquierdo.add(getLblEmpleados(), BorderLayout.NORTH);
+		panelIzquierdo.add(getPanelEmpleadosNorte(), BorderLayout.NORTH);
 		panelIzquierdo.add(getScrollPaneEmpleadosNoDep(), BorderLayout.CENTER);
 		panelCentro.add(panelIzquierdo);
 
@@ -204,6 +221,54 @@ public class VentanaHorarioEspecifico extends JFrame {
 			throw new UnexpectedException(ex);
 		}
 	}
+	
+	/**
+     * Panel encima de la tabla de empleados: titulo a la izquierda y filtro por cargo a la derecha
+     */
+    private JPanel getPanelEmpleadosNorte() {
+        JPanel panel = new JPanel(new BorderLayout(10, 0));
+        panel.add(getLblEmpleados(), BorderLayout.WEST);
+        JPanel panelCargo = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        panelCargo.add(new JLabel("Cargo:"));
+        panelCargo.add(getCbCargo());
+        panel.add(panelCargo, BorderLayout.EAST);
+        return panel;
+    }
+
+    private JComboBox<String> getCbCargo() {
+        if (cbCargo == null) {
+            cbCargo = new JComboBox<>();
+        }
+        return cbCargo;
+    }
+
+    /**
+     * Rellena el filtro con "Todos" y los cargos que tienen los empleados, y selecciona el cargo inicial si lo hay
+     */
+    private void cargarCargos() {
+        try {
+            cargos = FiltroCargo.cargosDe(ghe.obtenerEmpleadosNoDeportivos());
+        } catch (SQLException ex) {
+            throw new UnexpectedException(ex);
+        }
+        DefaultComboBoxModel<String> modelo = new DefaultComboBoxModel<>();
+        modelo.addElement(FiltroCargo.TODOS);
+        for (Posicion cargo : cargos) {
+            modelo.addElement(FiltroCargo.texto(cargo));
+        }
+        getCbCargo().setModel(modelo);
+        if (cargoInicial != null && cargos.contains(cargoInicial)) {
+            getCbCargo().setSelectedIndex(cargos.indexOf(cargoInicial) + 1);
+        }
+    }
+
+    /**
+     * @return el cargo elegido en el filtro, o null si es "Todos"
+     */
+    private Posicion getCargoSeleccionado() {
+        int indice = getCbCargo().getSelectedIndex();
+        return indice <= 0 ? null : cargos.get(indice - 1);
+    }
 
 	private JLabel getLblEmpleados() {
 		if (lblEmpleados == null) {
@@ -294,7 +359,12 @@ public class VentanaHorarioEspecifico extends JFrame {
 		};
 		getTablaHorariosEspecificos().setModel(modeloHorariosEspecificos);
 
-		cargarEmpleados();
+		cargarCargos();
+        cargarEmpleados();
+        getCbCargo().addActionListener(e -> {
+            cargarEmpleados();
+            refrescarHorariosDelEmpleado();
+        });
 
 		getTablaEmpleadosNoDeportivos().getSelectionModel().addListSelectionListener(e -> {
 			if (!e.getValueIsAdjusting()) {
@@ -326,7 +396,8 @@ public class VentanaHorarioEspecifico extends JFrame {
 	private void cargarEmpleados() {
 		modeloEmpleados.setRowCount(0);
 		try {
-			List<EmpleadoNoDeportivo> empleados = ghe.obtenerEmpleadosNoDeportivos();
+		    List<EmpleadoNoDeportivo> empleados = FiltroCargo.filtrar(ghe.obtenerEmpleadosNoDeportivos(),
+                    getCargoSeleccionado());
 			for (EmpleadoNoDeportivo emp : empleados) {
 				modeloEmpleados.addRow(new Object[] { emp.getDni(), emp.getNombre(), emp.getApellido() });
 			}
