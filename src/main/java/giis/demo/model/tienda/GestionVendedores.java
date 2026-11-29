@@ -24,9 +24,11 @@ import giis.demo.model.horarios.HorarioSemanal;
 public class GestionVendedores {
 
     private final GestionHorarioSemanal horarios;
+    private final GestionHorarioApertura apertura;
 
-    public GestionVendedores(GestionHorarioSemanal horarios) {
+    public GestionVendedores(GestionHorarioSemanal horarios, GestionHorarioApertura apertura) {
         this.horarios = horarios;
+        this.apertura = apertura;
     }
 
     /**
@@ -40,17 +42,19 @@ public class GestionVendedores {
                         Turno.de(horarios.obtenerHorariosDeSemana(empleado.getDni(), ahora.toLocalDate().toString())));
             }
         }
-        return calcular(ahora, turnosPorVendedor);
+        return calcular(ahora, turnosPorVendedor, apertura.cargarHorario());
     }
 
     /**
-     * Calcula el aviso a partir de los turnos de cada vendedor. No accede a la BBDD
+     * Calcula el aviso a partir de los turnos de cada vendedor y del horario de apertura, hasta el domingo (la tienda
+     * puede abrir cualquier dia). No accede a la BBDD
      */
-    public static AvisoVendedores calcular(LocalDateTime ahora, Collection<List<Turno>> turnosPorVendedor) {
+    public static AvisoVendedores calcular(LocalDateTime ahora, Collection<List<Turno>> turnosPorVendedor,
+            HorarioTienda horario) {
         List<FranjaSinCubrir> sinCubrir = new ArrayList<>();
-        LocalDate sabado = lunesDe(ahora.toLocalDate()).plusDays(5);
-        for (LocalDate dia = ahora.toLocalDate(); !dia.isAfter(sabado); dia = dia.plusDays(1)) {
-            for (FranjaTienda franja : HorarioTienda.franjasDe(dia)) {
+        LocalDate domingo = lunesDe(ahora.toLocalDate()).plusDays(6);
+        for (LocalDate dia = ahora.toLocalDate(); !dia.isAfter(domingo); dia = dia.plusDays(1)) {
+            for (FranjaTienda franja : horario.franjasDe(dia)) {
                 if (franja.getFin().isAfter(ahora)) {
                     // de la franja en curso solo cuenta lo que queda
                     LocalDateTime desde = franja.getInicio().isBefore(ahora) ? ahora : franja.getInicio();
@@ -61,7 +65,7 @@ public class GestionVendedores {
                 }
             }
         }
-        return new AvisoVendedores(ahora, HorarioTienda.franjaEn(ahora), vendedoresEn(ahora, turnosPorVendedor),
+        return new AvisoVendedores(ahora, horario.franjaEn(ahora), vendedoresEn(ahora, turnosPorVendedor),
                 sinCubrir);
     }
 

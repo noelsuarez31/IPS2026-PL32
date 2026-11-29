@@ -2,7 +2,6 @@ package giis.demo.model.tienda;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
@@ -15,13 +14,11 @@ public class FranjaTienda {
     private static final Locale ESPANOL = Locale.forLanguageTag("es-ES");
 
     private final LocalDate dia;
-    private final LocalTime horaInicio;
-    private final LocalTime horaFin;
+    private final FranjaApertura franja;
 
-    public FranjaTienda(LocalDate dia, LocalTime horaInicio, LocalTime horaFin) {
+    public FranjaTienda(LocalDate dia, FranjaApertura franja) {
         this.dia = dia;
-        this.horaInicio = horaInicio;
-        this.horaFin = horaFin;
+        this.franja = franja;
     }
 
     public LocalDate getDia() {
@@ -29,15 +26,18 @@ public class FranjaTienda {
     }
 
     public LocalDateTime getInicio() {
-        return dia.atTime(horaInicio);
+        return dia.atStartOfDay().plusMinutes(franja.getInicio());
     }
 
+    /**
+     * Si la franja acaba a las 24:00, el fin es las 00:00 del dia siguiente
+     */
     public LocalDateTime getFin() {
-        return dia.atTime(horaFin);
+        return dia.atStartOfDay().plusMinutes(franja.getFin());
     }
 
-    public LocalTime getHoraFin() {
-        return horaFin;
+    public String getHoraFinTexto() {
+        return franja.getFinTexto();
     }
 
     /**
@@ -47,19 +47,13 @@ public class FranjaTienda {
         return !momento.isBefore(getInicio()) && momento.isBefore(getFin());
     }
 
-    /**
-     * Por ejemplo "Jueves 19/11"
-     */
     public String getNombreDia() {
         String nombre = dia.getDayOfWeek().getDisplayName(TextStyle.FULL, ESPANOL);
         return Character.toUpperCase(nombre.charAt(0)) + nombre.substring(1) + " " + dia.format(FORMATO_DIA);
     }
 
-    /**
-     * Por ejemplo "10:00 – 14:00"
-     */
     public String getHoras() {
-        return HorarioTienda.hora(horaInicio) + " – " + HorarioTienda.hora(horaFin);
+        return franja.toString();
     }
 
     @Override

@@ -78,8 +78,8 @@ public class DialogoAvisoVendedores extends JDialog {
         JLabel titulo = new JLabel("La tienda no tiene los vendedores mínimos en parte de su horario");
         titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, titulo.getFont().getSize2D() + 1f));
         JLabel detalle = new JLabel("<html><body style='width: 500px'>Debe haber al menos " + HorarioTienda.MIN_VENDEDORES
-                + " vendedores de tienda trabajando mientras la tienda esté abierta (" + HorarioTienda.DESCRIPCION
-                + ").</html>");
+                + " vendedores de tienda trabajando mientras la tienda esté abierta, según su horario de apertura."
+                + "</html>");
         JPanel textos = new JPanel(new BorderLayout(0, 4));
         textos.add(titulo, BorderLayout.NORTH);
         textos.add(detalle, BorderLayout.CENTER);
@@ -130,8 +130,8 @@ public class DialogoAvisoVendedores extends JDialog {
      */
     private static JPanel crearPanelSemana(AvisoVendedores aviso) {
         JPanel pn = new JPanel(new BorderLayout(0, 6));
-        JLabel titulo = new JLabel("Semana actual (lunes " + aviso.getLunes().format(FORMATO_DIA) + " a sábado "
-                + aviso.getSabado().format(FORMATO_DIA) + "): franjas sin cubrir a partir de hoy");
+        JLabel titulo = new JLabel("Semana actual (lunes " + aviso.getLunes().format(FORMATO_DIA) + " a domingo "
+                + aviso.getDomingo().format(FORMATO_DIA) + "): franjas sin cubrir a partir de hoy");
         titulo.setFont(titulo.getFont().deriveFont(Font.BOLD));
         pn.add(titulo, BorderLayout.NORTH);
 

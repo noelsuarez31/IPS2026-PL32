@@ -81,6 +81,9 @@ import giis.demo.model.vacaciones.VacacionEmpleado;
 import giis.demo.util.ApplicationException;
 import giis.demo.util.UnexpectedException;
 
+import giis.demo.jdbc.tienda.HorarioAperturaJdbc;
+import giis.demo.model.tienda.HorarioDiaTienda;
+
 public class JDBC {
 
 	// public static final String DRIVER_GROUP2 = "org.sqlite.JDBC";
@@ -283,6 +286,55 @@ public class JDBC {
 				"HorarioEspecifico (dni=" + horario.getDni_empleado() + ", fecha=" + horario.getFecha() + ", "
 						+ horario.getHora_inicio() + "-" + horario.getHora_fin() + ")");
 	}
+	
+	/**
+     * Devuelve todos los horarios de apertura de la tienda: los que ya valen y los cambios pendientes
+     */
+    public List<HorarioDiaTienda> getHorariosAperturaTienda() throws SQLException {
+        return HorarioAperturaJdbc.getHorarios(con);
+    }
+
+    /**
+     * Guarda un cambio del horario de apertura de un dia de la semana, sustituyendo al cambio pendiente si lo habia
+     */
+    public void guardarCambioAperturaTienda(HorarioDiaTienda horario, LocalDate hoy) throws SQLException {
+        boolean autoCommitOriginal = con.getAutoCommit();
+        try {
+            con.setAutoCommit(false);
+            HorarioAperturaJdbc.borrarPendientes(con, horario.getDiaSemana(), hoy);
+            HorarioAperturaJdbc.insertar(con, horario);
+            con.commit();
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(autoCommitOriginal);
+        }
+        GestionLogSesion.registrarModificacionBBDD("insert", "HorarioAperturaTienda (dia=" + horario.getDiaSemana()
+                + ", desde=" + horario.getFechaDesde() + ", " + horario.getDescripcion() + ")");
+    }
+
+    /**
+     * Borra el cambio pendiente del horario de apertura de un dia de la semana, si lo hay
+     */
+    public void descartarCambioAperturaTienda(int diaSemana, LocalDate hoy) throws SQLException {
+        boolean autoCommitOriginal = con.getAutoCommit();
+        int borrados;
+        try {
+            con.setAutoCommit(false);
+            borrados = HorarioAperturaJdbc.borrarPendientes(con, diaSemana, hoy);
+            con.commit();
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(autoCommitOriginal);
+        }
+        if (borrados > 0) {
+            GestionLogSesion.registrarModificacionBBDD("delete",
+                    "HorarioAperturaTienda (dia=" + diaSemana + ", cambio pendiente descartado)");
+        }
+    }
 
 	public boolean tieneHorariosPeriodicos(String dniEmpleado) throws SQLException {
 		return HorarioEspecificoJdbc.tieneHorariosPeriodicos(con, dniEmpleado);

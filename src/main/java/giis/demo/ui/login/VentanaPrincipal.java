@@ -46,6 +46,7 @@ import giis.demo.model.noticias.VisualizarNoticiasService;
 import giis.demo.model.rol.UsuarioAutenticado;
 import giis.demo.model.tienda.AvisoVendedores;
 import giis.demo.model.tienda.GenerarFacturaService;
+import giis.demo.model.tienda.GestionHorarioApertura;
 import giis.demo.model.tienda.GestionVendedores;
 import giis.demo.model.tienda.VentaMerchandising;
 import giis.demo.model.vacaciones.AlertaGerente;
@@ -66,6 +67,7 @@ import giis.demo.ui.equipo.VentanaCrearEntrenamiento;
 import giis.demo.ui.equipo.VentanaImportarPartidos;
 import giis.demo.ui.equipo.VentanaPlanificarPartido;
 import giis.demo.ui.historial.VentanaHistorialVentas;
+import giis.demo.ui.horarios.VentanaHorarioApertura;
 import giis.demo.ui.horarios.VentanaHorarioEspecifico;
 import giis.demo.ui.horarios.VentanaHorarioPeriodico;
 import giis.demo.ui.horarios.VentanaHorarioSemanal;
@@ -88,6 +90,7 @@ public class VentanaPrincipal extends JFrame {
     private GestionHorariosPeriodicos ghp = new GestionHorariosPeriodicos();
     private GestionHorariosEspecificos ghe = new GestionHorariosEspecificos();
     private GestionHorarioSemanal ghs = new GestionHorarioSemanal();
+    private GestionHorarioApertura gha = new GestionHorarioApertura();
     private GestionVacaciones gv = new GestionVacaciones();
     private CrearFranjaService cfs = new CrearFranjaService();
     private CrearEntrevistaService ces = new CrearEntrevistaService();
@@ -164,7 +167,8 @@ public class VentanaPrincipal extends JFrame {
             return;
         }
         try {
-            AvisoVendedores aviso = new GestionVendedores(ghs).comprobar(LocalDateTime.now());
+            // Para pruebas
+            AvisoVendedores aviso = new GestionVendedores(ghs, gha).comprobar(LocalDateTime.now());
             if (aviso.hayAviso()) {
                 new DialogoAvisoVendedores(this, aviso, () -> asignarHorarioDesdeAviso(true),
                         () -> asignarHorarioDesdeAviso(false)).setVisible(true);
@@ -353,6 +357,28 @@ public class VentanaPrincipal extends JFrame {
     public GestionHorariosEspecificos getGestionHorariosEspecificos() {
 
         return this.ghe;
+    }
+    
+    /**
+     * Al cerrar la ventana del horario de apertura se vuelve a comprobar el aviso de vendedores, porque cambiar el
+     * horario puede dejar franjas sin cubrir o cubrirlas
+     */
+    private void abrirVentanaHorarioApertura() {
+        GestionLogSesion.registrarAccion("Ventana Horario Apertura Tienda");
+        VentanaHorarioApertura ventana = new VentanaHorarioApertura(this);
+        ventana.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                setVisible(true);
+                comprobarVendedoresTienda();
+            }
+        });
+        setVisible(false);
+        ventana.setVisible(true);
+    }
+
+    public GestionHorarioApertura getGestionHorarioApertura() {
+        return this.gha;
     }
 
     private void abrirVentanaCrearFranjas() {
@@ -867,6 +893,7 @@ public class VentanaPrincipal extends JFrame {
         abrirSubmenu("Horarios", () -> {
             añadirBoton(panelSubmenu, "Añadir horario periódico", this::abrirVentanaAñadirHorarioPeriodico);
             añadirBoton(panelSubmenu, "Añadir horario específico", this::abrirVentanaAñadirHorarioEspecifico);
+            añadirBoton(panelSubmenu, "Horario de apertura de la tienda", this::abrirVentanaHorarioApertura);
         });
     }
 

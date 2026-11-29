@@ -16,6 +16,8 @@ DROP TABLE IF EXISTS CampanaAccionista;
 DROP TABLE IF EXISTS Accion;
 DROP TABLE IF EXISTS HorarioPeriodico;
 DROP TABLE IF EXISTS HorarioEspecifico;
+DROP TABLE IF EXISTS FranjaAperturaTienda;
+DROP TABLE IF EXISTS HorarioAperturaTienda;
 DROP TABLE IF EXISTS Entrevista;
 DROP TABLE IF EXISTS FranjaHoraria;
 DROP TABLE IF EXISTS Entrenamiento;
@@ -145,6 +147,22 @@ CREATE TABLE IF NOT EXISTS "FranjaHoraria" (
 	"hora_inicio" TIME NOT NULL,
 	"hora_fin" TIME NOT NULL,
 	FOREIGN KEY ("dni_jugador") REFERENCES "EmpleadoDeportivo"("dni")
+);
+
+CREATE TABLE IF NOT EXISTS "HorarioAperturaTienda" (
+	"id_horario"	INTEGER PRIMARY KEY AUTOINCREMENT,
+	"dia_semana"	INTEGER NOT NULL CHECK("dia_semana" BETWEEN 1 AND 7),
+	"fecha_desde"	DATE NOT NULL,
+	UNIQUE("dia_semana", "fecha_desde")
+);
+
+CREATE TABLE IF NOT EXISTS "FranjaAperturaTienda" (
+	"id_franja"		INTEGER PRIMARY KEY AUTOINCREMENT,
+	"id_horario"	INTEGER NOT NULL,
+	"hora_inicio"	TEXT NOT NULL,
+	"hora_fin"		TEXT NOT NULL,
+	CHECK("hora_inicio" < "hora_fin"),
+	FOREIGN KEY("id_horario") REFERENCES "HorarioAperturaTienda"("id_horario") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS "Entrevista" (

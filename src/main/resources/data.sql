@@ -5,6 +5,9 @@ delete from Partido;
 delete from Butaca;
 delete from HorarioPeriodico;
 delete from HorarioEspecifico;
+delete from FranjaAperturaTienda;
+delete from HorarioAperturaTienda;
+
 delete from EmpleadoDeportivo;
 delete from Miembro;
 delete from EmpleadoNoDeportivo;
@@ -180,6 +183,7 @@ INSERT INTO "Miembro" ("dni", "nombre_usuario", "contrasena") VALUES
 ('70707070J', 'sofia.diaz', '$argon2id$v=19$m=65536,t=3,p=4$HvAr0XW3iQCp04ovmgMJNw$84CRS4gh6JEOa+Hkes87iGGB78w91AA+RpWTH7UH45A'),
 ('70707070K', 'marcos.vega', '$argon2id$v=19$m=65536,t=3,p=4$38pIxoRV+QdgDqYXnHPyvg$8O9RKaT/t7giLygicHviMC57lvyK2j2Ekn/NbIcLqm0'),
 ('70707070L', 'lucia.molina', '$argon2id$v=19$m=65536,t=3,p=4$FLQU80UUvRItitBWy3Tx2w$gPQBjaUgPNC9NYZAXltWQp/JRfDyYhhiUYl7Nggt+u4'),
+('70707070M', 'raul.ortega', '$argon2id$v=19$m=65536,t=3,p=4$KqiUl9PhwHw7P/Pp33KrHw$2aLJBrQvvV7lRL2ecHDSePYmkBMGVJXsa5fxVBzyRXg'),
 -- Juveniles
 ('81000001A', 'hugo.alvarez', '$argon2id$v=19$m=65536,t=3,p=4$IN6fA2iFYdIskUpQcJf6Jg$V08bYVZHwq5ljar/cL+jK0g+vnvF4t0IWXTTyFhseoQ'),
 ('81000002B', 'marcos.fernandez', '$argon2id$v=19$m=65536,t=3,p=4$LuHmVpmURLJql8gj1PGZAQ$6UB2J/Roh0v/vvJmEYecy0Iy2poCnOjqurPEyI8mw0A'),
@@ -549,6 +553,10 @@ VALUES
 ('70707070L', 'Lucía', 'Molina',
  (SELECT id_miembro FROM Miembro WHERE dni = '70707070L' AND tipo = 'EMPLEADO'),
  21000.00, '1995-11-20', '700000333'),
+ 
+('70707070M', 'Raúl', 'Ortega',
+ (SELECT id_miembro FROM Miembro WHERE dni = '70707070M' AND tipo = 'EMPLEADO'),
+ 19500.00, '1997-03-22', '700000444'),
 
 -- Juveniles Base
 
@@ -1253,7 +1261,8 @@ INSERT INTO "EmpleadoNoDeportivo" ("dni", "posicion") VALUES
 ('70707070I', 'VENDEDOR_DE_ENTRADAS'),
 ('70707070J', 'EMPLEADO_DE_TIENDA'),
 ('70707070K', 'JARDINERIA'),
-('70707070L', 'MEDICO');
+('70707070L', 'MEDICO'),
+('70707070M', 'EMPLEADO_DE_TIENDA');
 
 INSERT INTO "EmpleadoDeportivo" ("dni", "posicion") VALUES
 ('92000001A', 'ENTRENADOR'), ('92000002B', 'ENTRENADOR'),
@@ -3099,6 +3108,18 @@ INSERT INTO "HorarioPeriodico" ("dni_empleado", "dia_semana", "hora_inicio", "ho
 
 INSERT INTO "HorarioEspecifico" ("dni_empleado", "fecha", "hora_inicio", "hora_fin") VALUES
 ('70707070D', '2026-11-26', '17:00', '20:00');
+
+INSERT INTO "HorarioAperturaTienda" ("id_horario", "dia_semana", "fecha_desde") VALUES
+(1, 1, '2000-01-01'), (2, 2, '2000-01-01'), (3, 3, '2000-01-01'), (4, 4, '2000-01-01'),
+(5, 5, '2000-01-01'), (6, 6, '2000-01-01'), (7, 7, '2000-01-01');
+
+INSERT INTO "FranjaAperturaTienda" ("id_horario", "hora_inicio", "hora_fin") VALUES
+(1, '10:00', '14:00'), (1, '17:00', '20:00'),
+(2, '10:00', '14:00'), (2, '17:00', '20:00'),
+(3, '10:00', '14:00'), (3, '17:00', '20:00'),
+(4, '10:00', '14:00'), (4, '17:00', '20:00'),
+(5, '10:00', '14:00'), (5, '17:00', '20:00'),
+(6, '10:00', '14:00'), (6, '17:00', '20:00');
 
 
 UPDATE Lesion SET fecha_alta = '2026-07-29' WHERE dni_jugador = '22222222B' AND fecha = '2026-07-15';

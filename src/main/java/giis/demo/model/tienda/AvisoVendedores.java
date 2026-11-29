@@ -63,7 +63,7 @@ public class AvisoVendedores {
         return GestionVendedores.lunesDe(momento.toLocalDate());
     }
 
-    public LocalDate getSabado() {
-        return getLunes().plusDays(5);
+    public LocalDate getDomingo() {
+        return getLunes().plusDays(6);
     }
 }

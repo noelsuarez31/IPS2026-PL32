@@ -42,12 +42,13 @@ import giis.demo.model.tienda.HorarioTienda;
 import giis.demo.model.tienda.Producto;
 import giis.demo.model.tienda.VentaMerchandising;
 import giis.demo.ui.login.VentanaPrincipal;
+import giis.demo.model.tienda.GestionHorarioApertura;
+import giis.demo.util.UnexpectedException;
 
 public class VentanaTienda extends JFrame {
 
     private static final long serialVersionUID = 1L;
     private static final Dimension TAMANO_BOTON_PRODUCTO = new Dimension(160, 170);
-    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter FORMATO_MOMENTO = DateTimeFormatter.ofPattern("HH:mm 'del' dd/MM/yyyy");
     private static final Color FONDO_DENTRO_HORARIO = new Color(227, 241, 228);
     private static final Color TEXTO_DENTRO_HORARIO = new Color(20, 73, 26);
@@ -67,6 +68,7 @@ public class VentanaTienda extends JFrame {
     private List<Producto> productosEnTabla = new ArrayList<>();
 
     private AccionBotonProducto accionBotonProducto = new AccionBotonProducto();
+    private HorarioTienda horario;
 
     public VentanaTienda(VentanaPrincipal ventanaPrincipal, VentaMerchandising venta) {
         this.controladorVenta = venta;
@@ -90,7 +92,11 @@ public class VentanaTienda extends JFrame {
 
         contentPane = new JPanel(new BorderLayout());
         setContentPane(contentPane);
-
+        try {
+            horario = new GestionHorarioApertura().cargarHorario();
+        } catch (SQLException e) {
+            throw new UnexpectedException(e);
+        }
         contentPane.add(crearPanelHorario(), BorderLayout.NORTH);
         contentPane.add(crearPanelCentral(), BorderLayout.CENTER);
         contentPane.add(crearPanelPedido(), BorderLayout.EAST);
@@ -106,13 +112,11 @@ public class VentanaTienda extends JFrame {
      */
     private JPanel crearPanelHorario() {
         LocalDateTime ahora = LocalDateTime.now();
-        FranjaTienda franja = HorarioTienda.franjaEn(ahora);
+        FranjaTienda franja = horario.franjaEn(ahora);
         boolean dentro = franja != null;
 
-        JLabel lbEstado = new JLabel(
-                dentro ? "Dentro del horario de apertura · hasta las " + franja.getHoraFin().format(FORMATO_HORA)
-                        : "Fuera del horario de apertura · se reanuda "
-                                + HorarioTienda.cuando(ahora, HorarioTienda.siguienteApertura(ahora)));
+        JLabel lbEstado = new JLabel(dentro ? "Dentro del horario de apertura · hasta las " + franja.getHoraFinTexto()
+                : "Fuera del horario de apertura · se reanuda " + cuandoReanuda(ahora));
         lbEstado.setFont(lbEstado.getFont().deriveFont(Font.BOLD));
         lbEstado.setForeground(dentro ? TEXTO_DENTRO_HORARIO : TEXTO_FUERA_HORARIO);
 
@@ -122,7 +126,7 @@ public class VentanaTienda extends JFrame {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, dentro ? TEXTO_DENTRO_HORARIO : TEXTO_FUERA_HORARIO),
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         pnHorario.add(lbEstado, BorderLayout.WEST);
-        pnHorario.add(new JLabel("Horario: " + HorarioTienda.DESCRIPCION), BorderLayout.EAST);
+        pnHorario.add(new JLabel("Horario de hoy: " + horario.descripcionDe(ahora.toLocalDate())), BorderLayout.EAST);
         return pnHorario;
     }
 
@@ -131,15 +135,23 @@ public class VentanaTienda extends JFrame {
      */
     private void avisarSiFueraDeHorario() {
         LocalDateTime ahora = LocalDateTime.now();
-        if (HorarioTienda.estaAbierta(ahora)) {
+        if (horario.estaAbierta(ahora)) {
             return;
         }
-        String reanuda = HorarioTienda.cuando(ahora, HorarioTienda.siguienteApertura(ahora));
         JOptionPane.showMessageDialog(this,
-                "La tienda está fuera de su horario de apertura (" + HorarioTienda.DESCRIPCION + ").\n" + "Son las "
-                        + ahora.format(FORMATO_MOMENTO) + ". El horario se reanuda " + reanuda + ".\n\n"
+                "La tienda está fuera de su horario de apertura (horario de hoy: "
+                        + horario.descripcionDe(ahora.toLocalDate()) + ").\n" + "Son las "
+                        + ahora.format(FORMATO_MOMENTO) + ". El horario se reanuda " + cuandoReanuda(ahora) + ".\n\n"
                         + "Puede continuar con la venta igualmente.",
                 "Fuera del horario de apertura", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Cuando vuelve a abrir la tienda, visto desde ahora
+     */
+    private String cuandoReanuda(LocalDateTime ahora) {
+        LocalDateTime siguiente = horario.siguienteApertura(ahora);
+        return siguiente == null ? "cuando se fije un horario de apertura" : HorarioTienda.cuando(ahora, siguiente);
     }
 
     private JPanel crearPanelCentral() {

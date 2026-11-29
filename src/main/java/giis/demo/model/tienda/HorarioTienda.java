@@ -1,9 +1,7 @@
 package giis.demo.model.tienda;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -11,43 +9,83 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Horario de apertura de la tienda. Es horario teorico, la tienda puede vender fuera de el, pero dentro de este se
- * exige un minimo de vendedores.
+ * Horario de apertura de la tienda, con todos los horarios por dia de la semana guardados en la BBDD. Es horario
+ * teorico: la tienda puede vender fuera de el, pero dentro de este se exige un minimo de vendedores.
  */
 public final class HorarioTienda {
 
     public static final int MIN_VENDEDORES = 2;
-    public static final String DESCRIPCION = "lunes a sábado, de 10:00 a 14:00 y de 17:00 a 20:00";
 
-    private static final LocalTime[][] FRANJAS = { { LocalTime.of(10, 0), LocalTime.of(14, 0) },
-            { LocalTime.of(17, 0), LocalTime.of(20, 0) } };
+    /**
+     * Dias que se miran hacia delante buscando la siguiente apertura. Un cambio se aplica como mucho a los 7 dias, asi
+     * que con 14 basta para encontrarla si la tienda abre algun dia.
+     */
+    private static final int DIAS_BUSQUEDA_APERTURA = 14;
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final Locale ESPANOL = Locale.forLanguageTag("es-ES");
 
-    private HorarioTienda() {
-    }
+    private final List<HorarioDiaTienda> horarios;
 
-    public static boolean abre(LocalDate dia) {
-        return dia.getDayOfWeek() != DayOfWeek.SUNDAY;
+    public HorarioTienda(List<HorarioDiaTienda> horarios) {
+        this.horarios = List.copyOf(horarios);
     }
 
     /**
-     * Franjas de apertura del dia, en orden; ninguna si es domingo
+     * Horario de ese dia de la semana que vale en la fecha: el de fecha desde mas reciente que no sea posterior a ella.
+     * Null si no hay ninguno
      */
-    public static List<FranjaTienda> franjasDe(LocalDate dia) {
+    public HorarioDiaTienda vigente(int diaSemana, LocalDate fecha) {
+        HorarioDiaTienda vigente = null;
+        for (HorarioDiaTienda h : horarios) {
+            if (h.getDiaSemana() == diaSemana && !h.getFechaDesde().isAfter(fecha)
+                    && (vigente == null || h.getFechaDesde().isAfter(vigente.getFechaDesde()))) {
+                vigente = h;
+            }
+        }
+        return vigente;
+    }
+
+    /**
+     * Cambio guardado para ese dia de la semana que todavia no se aplica en la fecha hoy, o null si no hay
+     */
+    public HorarioDiaTienda pendiente(int diaSemana, LocalDate hoy) {
+        HorarioDiaTienda pendiente = null;
+        for (HorarioDiaTienda h : horarios) {
+            if (h.getDiaSemana() == diaSemana && h.getFechaDesde().isAfter(hoy)
+                    && (pendiente == null || h.getFechaDesde().isAfter(pendiente.getFechaDesde()))) {
+                pendiente = h;
+            }
+        }
+        return pendiente;
+    }
+
+    public boolean abre(LocalDate dia) {
+        return !franjasDe(dia).isEmpty();
+    }
+
+    /**
+     * Franjas de apertura del dia, en orden; ninguna si ese dia esta cerrada
+     */
+    public List<FranjaTienda> franjasDe(LocalDate dia) {
         List<FranjaTienda> franjas = new ArrayList<>();
-        if (abre(dia)) {
-            for (LocalTime[] franja : FRANJAS) {
-                franjas.add(new FranjaTienda(dia, franja[0], franja[1]));
+        HorarioDiaTienda horario = vigente(dia.getDayOfWeek().getValue(), dia);
+        if (horario != null) {
+            for (FranjaApertura franja : horario.getFranjas()) {
+                franjas.add(new FranjaTienda(dia, franja));
             }
         }
         return franjas;
     }
 
+    public String descripcionDe(LocalDate dia) {
+        HorarioDiaTienda horario = vigente(dia.getDayOfWeek().getValue(), dia);
+        return horario == null ? HorarioDiaTienda.descripcion(List.of()) : horario.getDescripcion();
+    }
+
     /**
      * @return la franja de apertura que contiene el momento, o null si la tienda esta fuera de su horario
      */
-    public static FranjaTienda franjaEn(LocalDateTime momento) {
+    public FranjaTienda franjaEn(LocalDateTime momento) {
         for (FranjaTienda franja : franjasDe(momento.toLocalDate())) {
             if (franja.contiene(momento)) {
                 return franja;
@@ -56,22 +94,22 @@ public final class HorarioTienda {
         return null;
     }
 
-    public static boolean estaAbierta(LocalDateTime momento) {
+    public boolean estaAbierta(LocalDateTime momento) {
         return franjaEn(momento) != null;
     }
 
     /**
-     * Inicio de la siguiente franja de apertura a partir del momento
+     * Inicio de la siguiente franja de apertura a partir del momento, o null si la tienda no abre en los proximos dias
      */
-    public static LocalDateTime siguienteApertura(LocalDateTime momento) {
-        for (int i = 0; i <= 7; i++) {
+    public LocalDateTime siguienteApertura(LocalDateTime momento) {
+        for (int i = 0; i <= DIAS_BUSQUEDA_APERTURA; i++) {
             for (FranjaTienda franja : franjasDe(momento.toLocalDate().plusDays(i))) {
                 if (franja.getInicio().isAfter(momento)) {
                     return franja.getInicio();
                 }
             }
         }
-        throw new IllegalStateException("La tienda no abre ningún día");
+        return null;
     }
 
     /**
@@ -86,9 +124,5 @@ public final class HorarioTienda {
             return "mañana" + hora;
         }
         return "el " + dia.getDayOfWeek().getDisplayName(TextStyle.FULL, ESPANOL) + hora;
-    }
-
-    static String hora(LocalTime hora) {
-        return hora.format(FORMATO_HORA);
     }
 }
