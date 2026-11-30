@@ -3,6 +3,7 @@ package giis.demo.model.vacaciones;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,13 +13,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import giis.demo.jdbc.JDBC;
+import giis.demo.model.asuntospropios.AsuntoPropioEmpleado;
 import giis.demo.model.empleado.EmpleadoNoDeportivo;
 import giis.demo.model.empleado.Posicion;
 import giis.demo.model.horarios.HorarioEspecifico;
 import giis.demo.model.horarios.HorarioPeriodico;
 import giis.demo.model.mantenimiento.TareaMantenimiento;
+import giis.demo.model.tienda.FranjaTienda;
+import giis.demo.model.tienda.GestionHorarioApertura;
+import giis.demo.model.tienda.HorarioTienda;
 import giis.demo.util.ApplicationException;
 
 public class GestionVacaciones {
@@ -42,6 +48,16 @@ public class GestionVacaciones {
 			return new ArrayList<>();
 		}
 		return jdbc.getVacacionesEmpleado(dniEmpleado);
+	}
+
+	/**
+	 * Devuelve los días de asuntos propios ya confirmados de un empleado.
+	 */
+	public List<AsuntoPropioEmpleado> obtenerAsuntosPropiosConfirmados(String dniEmpleado) throws SQLException {
+		if (dniEmpleado == null || dniEmpleado.isBlank()) {
+			return new ArrayList<>();
+		}
+		return jdbc.getAsuntosPropiosEmpleado(dniEmpleado);
 	}
 
 	/**
@@ -141,7 +157,8 @@ public class GestionVacaciones {
 			return resultado;
 		}
 
-		if (jdbc.tieneVacacionEnFecha(dniEmpleado, fechaStr)) {
+		if (jdbc.tieneVacacionEnFecha(dniEmpleado, fechaStr)
+				|| jdbc.tieneAsuntoPropioEnFecha(dniEmpleado, fechaStr)) {
 			return resultado;
 		}
 
@@ -186,6 +203,183 @@ public class GestionVacaciones {
 		}
 
 		return resultado;
+	}
+
+	/**
+	 * Obtiene los turnos, tareas y posibles conflictos de tienda que quedarían afectados
+	 * para un empleado en una fecha concreta.
+	 */
+	public List<ElementoInvalidadoVacacion> obtenerElementosAInvalidarEnFecha(EmpleadoNoDeportivo empleado,
+			String fechaStr) throws SQLException {
+		if (empleado == null || empleado.getDni() == null || empleado.getDni().isBlank()) {
+			return new ArrayList<>();
+		}
+		List<ElementoInvalidadoVacacion> resultado = obtenerElementosAInvalidarEnFecha(empleado.getDni(), fechaStr);
+		if (empleado.getPosicion() == Posicion.EMPLEADO_DE_TIENDA
+				&& fechaStr != null && !fechaStr.isBlank()
+				&& !jdbc.tieneVacacionEnFecha(empleado.getDni(), fechaStr)
+				&& !jdbc.tieneAsuntoPropioEnFecha(empleado.getDni(), fechaStr)) {
+			resultado.addAll(detectarConflictosTiendaEnFecha(empleado.getDni(), LocalDate.parse(fechaStr)));
+		}
+		return resultado;
+	}
+
+	private List<ElementoInvalidadoVacacion> detectarConflictosTiendaEnFecha(String dniExcluido, LocalDate fecha)
+			throws SQLException {
+		List<ElementoInvalidadoVacacion> conflictos = new ArrayList<>();
+		HorarioTienda horarioTienda = new GestionHorarioApertura().cargarHorario();
+		List<FranjaTienda> franjas = horarioTienda.franjasDe(fecha);
+		if (franjas.isEmpty()) {
+			return conflictos;
+		}
+
+		String fechaStr = fecha.toString();
+		int diaSemana = fecha.getDayOfWeek().getValue();
+		List<LocalDateTime[]> turnosExcluido = obtenerTurnosEfectivosEnFecha(fecha, fechaStr, diaSemana, dniExcluido);
+		if (turnosExcluido.isEmpty()) {
+			return conflictos;
+		}
+
+		List<EmpleadoNoDeportivo> todos = jdbc.getEmpleadosNoDeportivos();
+		List<List<LocalDateTime[]>> turnosOtrosVendedores = new ArrayList<>();
+		for (EmpleadoNoDeportivo emp : todos) {
+			if (emp.getPosicion() != Posicion.EMPLEADO_DE_TIENDA) {
+				continue;
+			}
+			if (emp.getDni().equalsIgnoreCase(dniExcluido)) {
+				continue;
+			}
+			if (jdbc.tieneVacacionEnFecha(emp.getDni(), fechaStr)
+					|| jdbc.tieneAsuntoPropioEnFecha(emp.getDni(), fechaStr)) {
+				continue;
+			}
+			List<LocalDateTime[]> turnosEmp = obtenerTurnosEfectivosEnFecha(fecha, fechaStr, diaSemana, emp.getDni());
+			if (!turnosEmp.isEmpty()) {
+				turnosOtrosVendedores.add(turnosEmp);
+			}
+		}
+
+		for (FranjaTienda franja : franjas) {
+			LocalDateTime inicioFranja = franja.getInicio();
+			LocalDateTime finFranja = franja.getFin();
+
+			if (!solapaConAlgunTurno(turnosExcluido, inicioFranja, finFranja)) {
+				continue;
+			}
+
+			int minVendedores = calcularMinimoVendedoresEnFranja(inicioFranja, finFranja, turnosOtrosVendedores);
+			if (minVendedores < HorarioTienda.MIN_VENDEDORES) {
+				conflictos.add(new ElementoInvalidadoVacacion(
+						0,
+						dniExcluido,
+						fechaStr,
+						"Conflicto",
+						"Menos de " + HorarioTienda.MIN_VENDEDORES + " vendedores en tienda ("
+								+ inicioFranja.toLocalTime() + " - " + franja.getHoraFinTexto()
+								+ ", quedarían " + minVendedores + ")"));
+			}
+		}
+
+		return conflictos;
+	}
+
+	private List<LocalDateTime[]> obtenerTurnosEfectivosEnFecha(LocalDate fecha, String fechaStr, int diaSemana,
+			String dniEmpleado) throws SQLException {
+		List<LocalDateTime[]> turnos = new ArrayList<>();
+		List<HorarioEspecifico> especificos = jdbc.getHorariosEspecificosFecha(dniEmpleado, fechaStr);
+		if (!especificos.isEmpty()) {
+			for (HorarioEspecifico he : especificos) {
+				turnos.add(new LocalDateTime[] {
+						fecha.atTime(LocalTime.parse(he.getHora_inicio())),
+						fecha.atTime(LocalTime.parse(he.getHora_fin()))
+				});
+			}
+			return turnos;
+		}
+		List<HorarioPeriodico> periodicos = jdbc.getHorariosPeriodicosEmpleado(dniEmpleado);
+		for (HorarioPeriodico hp : periodicos) {
+			if (hp.getDia_semana() == diaSemana) {
+				turnos.add(new LocalDateTime[] {
+						fecha.atTime(LocalTime.parse(hp.getHora_inicio())),
+						fecha.atTime(LocalTime.parse(hp.getHora_fin()))
+				});
+			}
+		}
+		return turnos;
+	}
+
+	private boolean solapaConAlgunTurno(List<LocalDateTime[]> turnos, LocalDateTime inicioFranja,
+			LocalDateTime finFranja) {
+		for (LocalDateTime[] t : turnos) {
+			if (t[0].isBefore(finFranja) && t[1].isAfter(inicioFranja)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private int calcularMinimoVendedoresEnFranja(LocalDateTime desde, LocalDateTime hasta,
+			List<List<LocalDateTime[]>> turnosPorVendedor) {
+		TreeSet<LocalDateTime> cortes = new TreeSet<>();
+		cortes.add(desde);
+		cortes.add(hasta);
+		for (List<LocalDateTime[]> turnos : turnosPorVendedor) {
+			for (LocalDateTime[] t : turnos) {
+				if (t[0].isAfter(desde) && t[0].isBefore(hasta)) {
+					cortes.add(t[0]);
+				}
+				if (t[1].isAfter(desde) && t[1].isBefore(hasta)) {
+					cortes.add(t[1]);
+				}
+			}
+		}
+		int minimo = Integer.MAX_VALUE;
+		LocalDateTime inicioTramo = null;
+		for (LocalDateTime corte : cortes) {
+			if (inicioTramo != null) {
+				int activos = 0;
+				for (List<LocalDateTime[]> turnos : turnosPorVendedor) {
+					for (LocalDateTime[] t : turnos) {
+						if (!t[0].isAfter(inicioTramo) && !t[1].isBefore(corte)) {
+							activos++;
+							break;
+						}
+					}
+				}
+				minimo = Math.min(minimo, activos);
+			}
+			inicioTramo = corte;
+		}
+		return minimo == Integer.MAX_VALUE ? 0 : minimo;
+	}
+
+	/**
+	 * Devuelve la lista combinada de turnos/tareas/conflictos ya invalidados en BBDD más los que se
+	 * invalidarían con los días actualmente en selección.
+	 */
+	public List<ElementoInvalidadoVacacion> obtenerVistaPreviaInvalidados(EmpleadoNoDeportivo empleado,
+			List<VacacionEmpleado> diasSeleccionados) throws SQLException {
+		if (empleado == null || empleado.getDni() == null || empleado.getDni().isBlank()) {
+			return new ArrayList<>();
+		}
+		List<ElementoInvalidadoVacacion> total = new ArrayList<>(
+				obtenerElementosInvalidadosConfirmados(empleado.getDni()));
+		if (diasSeleccionados != null) {
+			for (VacacionEmpleado v : diasSeleccionados) {
+				total.addAll(obtenerElementosAInvalidarEnFecha(empleado, v.getFecha()));
+			}
+		}
+		Collections.sort(total, new Comparator<ElementoInvalidadoVacacion>() {
+			@Override
+			public int compare(ElementoInvalidadoVacacion e1, ElementoInvalidadoVacacion e2) {
+				int cmp = e1.getFecha().compareTo(e2.getFecha());
+				if (cmp != 0) {
+					return cmp;
+				}
+				return e1.getTipo().compareTo(e2.getTipo());
+			}
+		});
+		return total;
 	}
 
 	/**
@@ -260,6 +454,9 @@ public class GestionVacaciones {
 			if (fechasYaConfirmadas.contains(fechaInicioStr)) {
 				throw new ApplicationException("El día " + fechaInicioStr + " ya está confirmado en sus vacaciones.");
 			}
+			if (jdbc.tieneAsuntoPropioEnFecha(dniEmpleado, fechaInicioStr)) {
+				throw new ApplicationException("El día " + fechaInicioStr + " ya está confirmado como asunto propio.");
+			}
 			if (fechasEnSeleccion.contains(fechaInicioStr)) {
 				throw new ApplicationException("El día " + fechaInicioStr + " ya se encuentra en 'Días seleccionados'.");
 			}
@@ -273,7 +470,8 @@ public class GestionVacaciones {
 		LocalDate cursor = inicio;
 		while (!cursor.isAfter(fin)) {
 			String fStr = cursor.toString();
-			if (!fechasYaConfirmadas.contains(fStr) && !fechasEnSeleccion.contains(fStr)) {
+			if (!fechasYaConfirmadas.contains(fStr) && !fechasEnSeleccion.contains(fStr)
+					&& !jdbc.tieneAsuntoPropioEnFecha(dniEmpleado, fStr)) {
 				if (tieneTurnosOTareasEnFecha(cursor, periodicos, especificos, tareas)) {
 					nuevosDias.add(new VacacionEmpleado(
 							0,
@@ -339,7 +537,7 @@ public class GestionVacaciones {
 
 		List<ElementoInvalidadoVacacion> invalidadosNuevos = new ArrayList<>();
 		for (VacacionEmpleado v : diasSeleccionados) {
-			invalidadosNuevos.addAll(obtenerElementosAInvalidarEnFecha(dni, v.getFecha()));
+			invalidadosNuevos.addAll(obtenerElementosAInvalidarEnFecha(empleado, v.getFecha()));
 		}
 
 		String nombreCompleto = empleado.getNombre() + " " + empleado.getApellido();

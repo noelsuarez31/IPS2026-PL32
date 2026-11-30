@@ -49,6 +49,7 @@ import giis.demo.model.tienda.GenerarFacturaService;
 import giis.demo.model.tienda.GestionHorarioApertura;
 import giis.demo.model.tienda.GestionVendedores;
 import giis.demo.model.tienda.VentaMerchandising;
+import giis.demo.model.asuntospropios.GestionAsuntosPropios;
 import giis.demo.model.vacaciones.AlertaGerente;
 import giis.demo.model.vacaciones.GestionVacaciones;
 import giis.demo.ui.abonos.VentanaAbono;
@@ -81,6 +82,7 @@ import giis.demo.ui.noticias.VentanaVisualizarNoticias;
 import giis.demo.ui.reserva.VentanaReserva;
 import giis.demo.ui.tienda.DialogoAvisoVendedores;
 import giis.demo.ui.tienda.VentanaTienda;
+import giis.demo.ui.asuntospropios.VentanaSeleccionarAsuntosPropios;
 import giis.demo.ui.vacaciones.VentanaSeleccionarVacaciones;
 
 public class VentanaPrincipal extends JFrame {
@@ -92,6 +94,7 @@ public class VentanaPrincipal extends JFrame {
     private GestionHorarioSemanal ghs = new GestionHorarioSemanal();
     private GestionHorarioApertura gha = new GestionHorarioApertura();
     private GestionVacaciones gv = new GestionVacaciones();
+    private GestionAsuntosPropios gap = new GestionAsuntosPropios();
     private CrearFranjaService cfs = new CrearFranjaService();
     private CrearEntrevistaService ces = new CrearEntrevistaService();
     private GestorEmpleados gestorEmpleados = new GestorEmpleados();
@@ -271,6 +274,8 @@ public class VentanaPrincipal extends JFrame {
      */
     private void abrirVentanaVentaEntradas() {
 
+        GestionLogSesion.registrarAccion("Ventana Venta de Entradas");
+
         VentanaVentaEntradas vve;
 
         try {
@@ -280,8 +285,6 @@ public class VentanaPrincipal extends JFrame {
             vve.setVisible(true);
 
         } catch (SQLException e) {
-
-            GestionLogSesion.registrarAccion("Ventana Venta de Entradas");
 
             JOptionPane.showMessageDialog(this,
                     "No se ha podido abrir la ventana de venta de entradas.\n" + e.getMessage(), "Error",
@@ -470,6 +473,10 @@ public class VentanaPrincipal extends JFrame {
         return this.gv;
     }
 
+    public GestionAsuntosPropios getGestionAsuntosPropios() {
+        return this.gap;
+    }
+
     public UsuarioAutenticado getUsuarioAutenticado() {
         return this.usuario;
     }
@@ -477,6 +484,13 @@ public class VentanaPrincipal extends JFrame {
     private void abrirVentanaSeleccionarVacaciones() {
         GestionLogSesion.registrarAccion("Ventana Seleccionar Vacaciones");
         VentanaSeleccionarVacaciones ventana = new VentanaSeleccionarVacaciones(this);
+        this.setVisible(false);
+        ventana.setVisible(true);
+    }
+
+    private void abrirVentanaSeleccionarAsuntosPropios() {
+        GestionLogSesion.registrarAccion("Ventana Seleccionar Días de Asuntos Propios");
+        VentanaSeleccionarAsuntosPropios ventana = new VentanaSeleccionarAsuntosPropios(this);
         this.setVisible(false);
         ventana.setVisible(true);
     }
@@ -489,15 +503,21 @@ public class VentanaPrincipal extends JFrame {
             java.util.List<AlertaGerente> alertas = gv.obtenerAlertasPendientesGerente();
             if (alertas != null && !alertas.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
-                sb.append("Se han registrado nuevas solicitudes de vacaciones con turnos/tareas invalidados:\n\n");
+                sb.append("Se han registrado nuevas alertas por vacaciones / asuntos propios con turnos, tareas o conflictos afectados:\n\n");
                 for (AlertaGerente a : alertas) {
                     sb.append("[").append(a.getFechaCreacion()).append("] ").append(a.getMensaje()).append("\n\n");
                 }
                 gv.marcarAlertasGerenteComoLeidas();
-                GestionLogSesion
-                        .registrarAccion("Notificación de alertas de vacaciones al gerente (" + alertas.size() + ")");
-                JOptionPane.showMessageDialog(this, sb.toString().trim(),
-                        "Alerta al Gerente - Turnos y Tareas Invalidados por Vacaciones", JOptionPane.WARNING_MESSAGE);
+                GestionLogSesion.registrarAccion("Notificación de alertas al gerente (" + alertas.size() + ")");
+                javax.swing.JTextArea textArea = new javax.swing.JTextArea(sb.toString().trim());
+                textArea.setEditable(false);
+                textArea.setLineWrap(true);
+                textArea.setWrapStyleWord(true);
+                textArea.setCaretPosition(0);
+                JScrollPane scrollPane = new JScrollPane(textArea);
+                scrollPane.setPreferredSize(new Dimension(620, 320));
+                JOptionPane.showMessageDialog(this, scrollPane,
+                        "Alerta al Gerente - Invalidaciones y Conflictos", JOptionPane.WARNING_MESSAGE);
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -753,6 +773,7 @@ public class VentanaPrincipal extends JFrame {
         if (usuario.esEmpleadoNoDeportivo()) {
             añadirBoton("Consultar horarios", this::abrirVentanaHorarioSemanal);
             añadirBoton("Seleccionar vacaciones", this::abrirVentanaSeleccionarVacaciones);
+            añadirBoton("Seleccionar asuntos propios", this::abrirVentanaSeleccionarAsuntosPropios);
         }
 
         if (usuario.esAccionista()) {
@@ -772,7 +793,6 @@ public class VentanaPrincipal extends JFrame {
         if (usuario.tienePosicion(Posicion.MEDICO)) {
             añadirBoton("Visualizar lesiones", this::abrirVentanaLesiones);
             añadirBoton("Registrar lesiones", this::abrirVentanaRegistroLesiones);
-
         }
 
         if (usuario.tienePosicion(Posicion.GERENTE)) {
@@ -862,6 +882,9 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void cerrarSesion() {
+
+        GestionLogSesion.registrarAccion("Cierre de sesión");
+        GestionLogSesion.limpiarUsuarioActivo();
 
         vl.setVisible(true);
         vl.reiniciar();

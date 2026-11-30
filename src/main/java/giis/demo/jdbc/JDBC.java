@@ -18,6 +18,7 @@ import giis.demo.jdbc.abonados.EntradaAbonadoJdbc;
 import giis.demo.jdbc.accion.AccionJdbc;
 import giis.demo.jdbc.accion.CampanaJdbc;
 import giis.demo.jdbc.accion.CompraCampanaJdbc;
+import giis.demo.jdbc.asuntospropios.AsuntosPropiosJdbc;
 import giis.demo.jdbc.empleado.BaseEmpleadoJdbc;
 import giis.demo.jdbc.empleado.EmpleadoDeportivoJdbc;
 import giis.demo.jdbc.empleado.EmpleadoNoDeportivoJdbc;
@@ -50,6 +51,8 @@ import giis.demo.model.accion.Accion;
 import giis.demo.model.accion.Accionista;
 import giis.demo.model.accion.Campana;
 import giis.demo.model.accion.ResultadoCompra;
+import giis.demo.model.asuntospropios.AsuntoPropioEmpleado;
+import giis.demo.model.asuntospropios.ElementoInvalidadoAsuntoPropio;
 import giis.demo.model.empleado.BaseEmpleado;
 import giis.demo.model.empleado.EmpleadoDeportivo;
 import giis.demo.model.empleado.EmpleadoNoDeportivo;
@@ -1328,14 +1331,24 @@ public class JDBC {
 	 */
 	public boolean actualizarCredenciales(String dni, String tipo, String user, String contrasenia)
 			throws SQLException {
-		return MiembroJdbc.actualizarCredenciales(con, dni, tipo, user, contrasenia);
+		boolean actualizado = MiembroJdbc.actualizarCredenciales(con, dni, tipo, user, contrasenia);
+		if (actualizado) {
+			GestionLogSesion.registrarModificacionBBDD("update",
+					"Miembro (dni=" + dni + ", tipo=" + tipo + ", usuario=" + user + ")");
+		}
+		return actualizado;
 	}
 
 	/**
 	 * Elimina las credenciales de una cuenta concreta.
 	 */
 	public boolean eliminarCredenciales(String dni, String tipo) throws SQLException {
-		return MiembroJdbc.eliminarMiembro(con, dni, tipo);
+		boolean eliminado = MiembroJdbc.eliminarMiembro(con, dni, tipo);
+		if (eliminado) {
+			GestionLogSesion.registrarModificacionBBDD("delete",
+					"Miembro (dni=" + dni + ", tipo=" + tipo + ")");
+		}
+		return eliminado;
 	}
 	
 	/**
@@ -1512,5 +1525,26 @@ public class JDBC {
 	public void marcarAlertasGerenteComoLeidas() throws SQLException {
 		VacacionesJdbc.marcarAlertasGerenteComoLeidas(con);
 		GestionLogSesion.registrarModificacionBBDD("update", "AlertaGerente (marcadas como leídas)");
+	}
+
+	public List<AsuntoPropioEmpleado> getAsuntosPropiosEmpleado(String dniEmpleado) throws SQLException {
+		return AsuntosPropiosJdbc.getAsuntosPropiosEmpleado(con, dniEmpleado);
+	}
+
+	public boolean tieneAsuntoPropioEnFecha(String dniEmpleado, String fecha) throws SQLException {
+		return AsuntosPropiosJdbc.tieneAsuntoPropioEnFecha(con, dniEmpleado, fecha);
+	}
+
+	public List<ElementoInvalidadoAsuntoPropio> getElementosInvalidadosAsuntoPropio(String dniEmpleado)
+			throws SQLException {
+		return AsuntosPropiosJdbc.getElementosInvalidadosEmpleado(con, dniEmpleado);
+	}
+
+	public void confirmarAsuntosPropiosEmpleado(String dniEmpleado, List<AsuntoPropioEmpleado> asuntosPropios,
+			List<ElementoInvalidadoAsuntoPropio> invalidados, AlertaGerente alerta) throws SQLException {
+		AsuntosPropiosJdbc.confirmarAsuntosPropios(con, dniEmpleado, asuntosPropios, invalidados, alerta);
+		GestionLogSesion.registrarModificacionBBDD("insert",
+				"AsuntoPropioEmpleado (empleado=" + dniEmpleado + ", dias=" + asuntosPropios.size()
+						+ ", invalidados/conflictos=" + (invalidados != null ? invalidados.size() : 0) + ")");
 	}
 }

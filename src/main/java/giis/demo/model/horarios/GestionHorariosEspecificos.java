@@ -29,6 +29,16 @@ public class GestionHorariosEspecificos {
 			throw new ApplicationException("No se puede asignar un horario de día específico: "
 					+ "el empleado no tiene ningún horario periódico asignado previamente.");
 		}
+
+		// No se puede asignar un horario específico en un día con vacaciones o asunto propio confirmado
+		if (jdbc.tieneVacacionEnFecha(nuevoHorario.getDni_empleado(), nuevoHorario.getFecha())) {
+			throw new ApplicationException("No se puede asignar un horario específico el día "
+					+ nuevoHorario.getFecha() + ": el empleado tiene vacaciones confirmadas en esa fecha.");
+		}
+		if (jdbc.tieneAsuntoPropioEnFecha(nuevoHorario.getDni_empleado(), nuevoHorario.getFecha())) {
+			throw new ApplicationException("No se puede asignar un horario específico el día "
+					+ nuevoHorario.getFecha() + ": el empleado tiene un día de asuntos propios confirmado en esa fecha.");
+		}
 		
 		// Calculamos la duración en minutos del nuevo turno que se pretende añadir
 		long minutosNuevoTurno = calcularMinutos(nuevoHorario.getHora_inicio(), nuevoHorario.getHora_fin());
@@ -87,6 +97,9 @@ public class GestionHorariosEspecificos {
 			
 			if (diaIterado.equals(fechaTurno)) {//si es el dia del horario que queremos añadir
 				minutosTotalesSemana += minutosTotalesDia;
+			} else if (jdbc.tieneVacacionEnFecha(nuevoHorario.getDni_empleado(), diaIterado.toString())
+					|| jdbc.tieneAsuntoPropioEnFecha(nuevoHorario.getDni_empleado(), diaIterado.toString())) {
+				continue;
 			} else {
 				List<HorarioEspecifico> especificosDeEsteDia = new ArrayList<>();
 				for (HorarioEspecifico he : horariosEspecificosSemana) {

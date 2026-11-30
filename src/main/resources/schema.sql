@@ -2,6 +2,8 @@
 
 --Para giis.demo.tkrun:
 DROP TABLE IF EXISTS AlertaGerente;
+DROP TABLE IF EXISTS ElementoInvalidadoAsuntoPropio;
+DROP TABLE IF EXISTS AsuntoPropioEmpleado;
 DROP TABLE IF EXISTS ElementoInvalidadoVacacion;
 DROP TABLE IF EXISTS VacacionEmpleado;
 drop table if exists Noticia;
@@ -433,6 +435,25 @@ CREATE TABLE IF NOT EXISTS "AlertaGerente" (
 	"fecha_creacion" TEXT NOT NULL,
 	"mensaje" TEXT NOT NULL,
 	"leida" INTEGER NOT NULL DEFAULT 0 CHECK("leida" IN (0, 1)),
+	FOREIGN KEY("dni_empleado") REFERENCES "EmpleadoNoDeportivo"("dni") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "AsuntoPropioEmpleado" (
+	"id_asunto_propio" INTEGER PRIMARY KEY AUTOINCREMENT,
+	"dni_empleado" TEXT NOT NULL,
+	"fecha" DATE NOT NULL,
+	"dia_semana" TEXT NOT NULL,
+	"estado" TEXT NOT NULL DEFAULT 'Confirmado',
+	UNIQUE("dni_empleado", "fecha"),
+	FOREIGN KEY("dni_empleado") REFERENCES "EmpleadoNoDeportivo"("dni") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "ElementoInvalidadoAsuntoPropio" (
+	"id_invalidado" INTEGER PRIMARY KEY AUTOINCREMENT,
+	"dni_empleado" TEXT NOT NULL,
+	"fecha" DATE NOT NULL,
+	"tipo" TEXT NOT NULL,
+	"detalle" TEXT NOT NULL,
 	FOREIGN KEY("dni_empleado") REFERENCES "EmpleadoNoDeportivo"("dni") ON DELETE CASCADE ON UPDATE CASCADE
 );
 

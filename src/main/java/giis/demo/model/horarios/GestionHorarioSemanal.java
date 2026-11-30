@@ -71,7 +71,8 @@ public class GestionHorarioSemanal {
 			LocalDate diaIterado = lunesSemana.plusDays(i);
 			int numDiaSemana = i + 1;
 
-			if (jdbc.tieneVacacionEnFecha(dniEmpleado, diaIterado.toString())) {
+			if (jdbc.tieneVacacionEnFecha(dniEmpleado, diaIterado.toString())
+					|| jdbc.tieneAsuntoPropioEnFecha(dniEmpleado, diaIterado.toString())) {
 				continue;
 			}
 

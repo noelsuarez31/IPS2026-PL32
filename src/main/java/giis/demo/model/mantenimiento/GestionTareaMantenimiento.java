@@ -73,7 +73,8 @@ public class GestionTareaMantenimiento {
 		int numDiaSemana = fecha.getDayOfWeek().getValue(); // 1 = Lunes, 7 = Domingo
 
 		List<HorarioSemanal> turnosEfectivos = new ArrayList<>();
-		if (jdbc.tieneVacacionEnFecha(dniJardinero, fechaStr)) {
+		if (jdbc.tieneVacacionEnFecha(dniJardinero, fechaStr)
+				|| jdbc.tieneAsuntoPropioEnFecha(dniJardinero, fechaStr)) {
 			return turnosEfectivos;
 		}
 

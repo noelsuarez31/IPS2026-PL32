@@ -2,27 +2,40 @@ package giis.demo.ui.log;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
 
 import giis.demo.model.log.EventoLog;
 import giis.demo.model.log.GestionLogSesion;
@@ -94,13 +107,40 @@ public class VentanaLogSesion extends JFrame {
 		setContentPane(contentPane);
 
 		// 1. ZONA NORTE: Selector de archivo de sesión (individual o TODOS) y filtros a la derecha
-		JPanel panelNorte = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-		panelNorte.add(getLblArchivoSesion());
-		panelNorte.add(getCbArchivoSesion());
-		panelNorte.add(getLblFiltrar());
-		panelNorte.add(getCbFiltrar());
-		panelNorte.add(getLblUsuario());
-		panelNorte.add(getCbUsuario());
+		JPanel panelNorte = new JPanel(new GridBagLayout());
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.gridy = 0;
+		gbc.insets = new Insets(5, 0, 5, 8);
+		gbc.anchor = GridBagConstraints.WEST;
+
+		gbc.gridx = 0;
+		gbc.weightx = 0.0;
+		gbc.fill = GridBagConstraints.NONE;
+		panelNorte.add(getLblArchivoSesion(), gbc);
+
+		gbc.gridx = 1;
+		gbc.weightx = 1.0;
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.insets = new Insets(5, 0, 5, 14);
+		panelNorte.add(getCbArchivoSesion(), gbc);
+
+		gbc.gridx = 2;
+		gbc.weightx = 0.0;
+		gbc.fill = GridBagConstraints.NONE;
+		gbc.insets = new Insets(5, 0, 5, 8);
+		panelNorte.add(getLblFiltrar(), gbc);
+
+		gbc.gridx = 3;
+		gbc.insets = new Insets(5, 0, 5, 14);
+		panelNorte.add(getCbFiltrar(), gbc);
+
+		gbc.gridx = 4;
+		gbc.insets = new Insets(5, 0, 5, 8);
+		panelNorte.add(getLblUsuario(), gbc);
+
+		gbc.gridx = 5;
+		gbc.insets = new Insets(5, 0, 5, 0);
+		panelNorte.add(getCbUsuario(), gbc);
 		contentPane.add(panelNorte, BorderLayout.NORTH);
 
 		// 2. ZONA CENTRO: Título de la tabla y listado de eventos
@@ -142,6 +182,14 @@ public class VentanaLogSesion extends JFrame {
 		};
 		getTablaEventos().setModel(modeloEventos);
 		configurarAnchosColumnas();
+		getTablaEventos().getColumnModel().getColumn(4).setCellRenderer(new MultiLineCellRenderer());
+
+		getScrollPaneEventos().getViewport().addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				ajustarAlturasTablaEventos();
+			}
+		});
 
 		getCbArchivoSesion().addActionListener(e -> {
 			if (!actualizandoCombos) {
@@ -231,6 +279,7 @@ public class VentanaLogSesion extends JFrame {
 		String archivoSeleccionado = (seleccionado != null)
 				? seleccionado.toString()
 				: gestionLogSesion.getRutaArchivoSesionActual();
+		getCbArchivoSesion().setToolTipText(archivoSeleccionado);
 
 		boolean esTodos = GestionLogSesion.OPCION_TODOS_ARCHIVOS.equals(archivoSeleccionado);
 		if (esTodos) {
@@ -298,6 +347,34 @@ public class VentanaLogSesion extends JFrame {
 
 		getLblEventosValor().setText(String.valueOf(filtrados.size()));
 		getLblModificacionesValor().setText(String.valueOf(gestionLogSesion.contarModificacionesBBDD(filtrados)));
+		SwingUtilities.invokeLater(this::ajustarAlturasTablaEventos);
+	}
+
+	private void ajustarAlturasTablaEventos() {
+		JTable tabla = getTablaEventos();
+		int filas = tabla.getRowCount();
+		if (filas == 0 || tabla.getColumnModel().getColumnCount() < 5) {
+			return;
+		}
+		TableColumn colDetalle = tabla.getColumnModel().getColumn(4);
+		int anchoDetalle = colDetalle.getWidth();
+		if (anchoDetalle <= 0) {
+			anchoDetalle = 390;
+		}
+
+		TableCellRenderer renderer = colDetalle.getCellRenderer();
+		if (renderer == null) {
+			return;
+		}
+
+		for (int fila = 0; fila < filas; fila++) {
+			Component comp = tabla.prepareRenderer(renderer, fila, 4);
+			comp.setSize(anchoDetalle, Short.MAX_VALUE);
+			int alto = Math.max(22, comp.getPreferredSize().height);
+			if (tabla.getRowHeight(fila) != alto) {
+				tabla.setRowHeight(fila, alto);
+			}
+		}
 	}
 
 	private void cerrarVentana() {
@@ -320,7 +397,21 @@ public class VentanaLogSesion extends JFrame {
 	public JComboBox<String> getCbArchivoSesion() {
 		if (cbArchivoSesion == null) {
 			cbArchivoSesion = new JComboBox<>();
-			cbArchivoSesion.setPreferredSize(new Dimension(295, 26));
+			cbArchivoSesion.setPreferredSize(new Dimension(380, 26));
+			cbArchivoSesion.setMinimumSize(new Dimension(240, 26));
+			cbArchivoSesion.setRenderer(new DefaultListCellRenderer() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+						boolean isSelected, boolean cellHasFocus) {
+					Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+					if (value != null && c instanceof JLabel) {
+						((JLabel) c).setToolTipText(value.toString());
+					}
+					return c;
+				}
+			});
 		}
 		return cbArchivoSesion;
 	}
@@ -342,6 +433,7 @@ public class VentanaLogSesion extends JFrame {
 					GestionLogSesion.FILTRO_SOLO_ACCIONES
 			}));
 			cbFiltrar.setPreferredSize(new Dimension(180, 26));
+			cbFiltrar.setMinimumSize(new Dimension(180, 26));
 		}
 		return cbFiltrar;
 	}
@@ -359,6 +451,7 @@ public class VentanaLogSesion extends JFrame {
 			cbUsuario = new JComboBox<>();
 			cbUsuario.setModel(new DefaultComboBoxModel<>(new String[] { GestionLogSesion.FILTRO_TODOS }));
 			cbUsuario.setPreferredSize(new Dimension(145, 26));
+			cbUsuario.setMinimumSize(new Dimension(145, 26));
 		}
 		return cbUsuario;
 	}
@@ -434,5 +527,50 @@ public class VentanaLogSesion extends JFrame {
 			btnAtras.setPreferredSize(new Dimension(110, 30));
 		}
 		return btnAtras;
+	}
+
+	/**
+	 * Renderizador multilínea para que el detalle completo de cada evento del log
+	 * se muestre sin recortes ("...") y conserve los colores alternos y de selección.
+	 */
+	private static class MultiLineCellRenderer extends JTextArea implements TableCellRenderer {
+
+		private static final long serialVersionUID = 1L;
+
+		public MultiLineCellRenderer() {
+			setLineWrap(true);
+			setWrapStyleWord(true);
+			setOpaque(true);
+			setBorder(new EmptyBorder(3, 5, 3, 5));
+		}
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+				boolean hasFocus, int row, int column) {
+			String texto = value == null ? "" : value.toString();
+			setText(texto);
+			setToolTipText(texto);
+			setFont(table.getFont());
+
+			if (isSelected) {
+				setForeground(table.getSelectionForeground());
+				setBackground(table.getSelectionBackground());
+			} else {
+				setForeground(table.getForeground());
+				Color alt = UIManager.getColor("Table.alternateRowColor");
+				if (alt != null && row % 2 == 1) {
+					setBackground(alt);
+				} else {
+					setBackground(table.getBackground());
+				}
+			}
+
+			int colWidth = table.getColumnModel().getColumn(column).getWidth();
+			if (colWidth <= 0) {
+				colWidth = 390;
+			}
+			setSize(colWidth, Short.MAX_VALUE);
+			return this;
+		}
 	}
 }
