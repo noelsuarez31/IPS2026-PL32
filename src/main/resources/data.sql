@@ -37,6 +37,8 @@ delete from ImagenNoticia;
 delete from EvolucionLesion;
 delete from Lesion;
 delete from AlertaGerente;
+delete from ElementoInvalidadoAsuntoPropio;
+delete from AsuntoPropioEmpleado;
 delete from ElementoInvalidadoVacacion;
 delete from VacacionEmpleado;
 

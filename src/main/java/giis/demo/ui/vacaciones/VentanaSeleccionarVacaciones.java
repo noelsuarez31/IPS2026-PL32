@@ -50,6 +50,7 @@ import javax.swing.table.TableColumn;
 import com.toedter.calendar.IDateEvaluator;
 import com.toedter.calendar.JCalendar;
 
+import giis.demo.model.asuntospropios.AsuntoPropioEmpleado;
 import giis.demo.model.empleado.EmpleadoNoDeportivo;
 import giis.demo.model.horarios.HorarioEspecifico;
 import giis.demo.model.horarios.HorarioPeriodico;
@@ -486,7 +487,7 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 			}
 		};
 		getTablaInvalidados().setModel(modeloInvalidados);
-		configurarColumnasCompactas(getTablaInvalidados(), 90, 65);
+		configurarColumnasCompactas(getTablaInvalidados(), 90, 75);
 		getTablaInvalidados().getColumnModel().getColumn(2).setCellRenderer(new MultiLineCellRenderer());
 
 		getScrollPaneInvalidados().getViewport().addComponentListener(new ComponentAdapter() {
@@ -523,9 +524,9 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 		col0.setMaxWidth(110);
 
 		TableColumn col1 = tabla.getColumnModel().getColumn(1);
-		col1.setMinWidth(55);
+		col1.setMinWidth(65);
 		col1.setPreferredWidth(anchoCol1);
-		col1.setMaxWidth(110);
+		col1.setMaxWidth(115);
 	}
 
 	private void cargarEmpleadoActual() {
@@ -566,6 +567,7 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 			List<HorarioEspecifico> especificos = gestionVacaciones.obtenerHorariosEspecificos(dni);
 			List<TareaMantenimiento> tareas = gestionVacaciones.obtenerTareasEmpleado(dni);
 			List<VacacionEmpleado> confirmadas = gestionVacaciones.obtenerVacacionesConfirmadas(dni);
+			List<AsuntoPropioEmpleado> asuntosPropiosConfirmados = gestionVacaciones.obtenerAsuntosPropiosConfirmados(dni);
 
 			Set<String> fechasNoDisponibles = new HashSet<>();
 			Map<Integer, Integer> diasUsadosPorAnio = new HashMap<>();
@@ -578,6 +580,9 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 				fechasNoDisponibles.add(v.getFecha());
 				int anio = LocalDate.parse(v.getFecha()).getYear();
 				diasUsadosPorAnio.put(anio, diasUsadosPorAnio.getOrDefault(anio, 0) + 1);
+			}
+			for (AsuntoPropioEmpleado ap : asuntosPropiosConfirmados) {
+				fechasNoDisponibles.add(ap.getFecha());
 			}
 
 			final int anioInicioFijado = (!esInicio && !SIN_FECHA.equals(getTxtFechaInicio().getText()))
@@ -727,6 +732,8 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 			});
 
 			this.anioVisualizado = LocalDate.parse(fechaInicio).getYear();
+			getTxtFechaInicio().setText(SIN_FECHA);
+			getTxtFechaFin().setText(SIN_FECHA);
 			refrescarVistaEmpleado();
 		} catch (SQLException ex) {
 			throw new UnexpectedException(ex);
@@ -806,7 +813,7 @@ public class VentanaSeleccionarVacaciones extends JFrame {
 			getLblDiasDisponiblesValor().setText(disponibles + " / " + GestionVacaciones.MAX_DIAS_VACACIONES);
 
 			List<ElementoInvalidadoVacacion> invalidados = gestionVacaciones.obtenerVistaPreviaInvalidados(
-					dni, diasEnSeleccion);
+					empleadoActual, diasEnSeleccion);
 			for (ElementoInvalidadoVacacion inv : invalidados) {
 				modeloInvalidados.addRow(new Object[] { inv.getFecha(), inv.getTipo(), inv.getDetalle() });
 			}

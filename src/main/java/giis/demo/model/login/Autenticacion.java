@@ -46,6 +46,7 @@ public class Autenticacion {
 		try {
 			Set<Posicion> posiciones = new HashSet<>();
 			UsuarioAutenticado usuarioAutenticado;
+			String rolParaLog = tipo;
 
 			if ("EMPLEADO".equalsIgnoreCase(tipo)) {
 
@@ -65,6 +66,7 @@ public class Autenticacion {
 				}
 
 				posiciones.add(empleadoEncontrado.getPosicion());
+				rolParaLog = empleadoEncontrado.getPosicion().name();
 
 				String nombreCompleto = empleadoEncontrado.getNombre() + " " + empleadoEncontrado.getApellido();
 
@@ -78,6 +80,7 @@ public class Autenticacion {
 					throw new ApplicationException("La cuenta de accionista no tiene un perfil asociado");
 				}
 
+				rolParaLog = "ACCIONISTA";
 				usuarioAutenticado = new UsuarioAutenticado(dni,
 						accionista.getNombre() + " " + accionista.getApellidos(), posiciones, true);
 
@@ -85,7 +88,7 @@ public class Autenticacion {
 				throw new ApplicationException("Tipo de cuenta desconocido");
 			}
 
-			GestionLogSesion.setUsuarioActivo(usuario, dni, tipo);
+			GestionLogSesion.setUsuarioActivo(usuario, dni, rolParaLog);
 			GestionLogSesion.registrarAccion("Inicio de sesión (" + usuario + ")");
 
 			return usuarioAutenticado;
