@@ -3180,13 +3180,25 @@ INSERT INTO "HorarioPeriodico" ("dni_empleado", "dia_semana", "hora_inicio", "ho
 ('70707070H', 1, '09:00', '17:00'), ('70707070H', 2, '09:00', '17:00'), ('70707070H', 3, '09:00', '17:00'), ('70707070H', 4, '09:00', '17:00'), ('70707070H', 5, '09:00', '17:00'),
 ('70707070I', 1, '09:00', '17:00'), ('70707070I', 2, '09:00', '17:00'), ('70707070I', 3, '09:00', '17:00'), ('70707070I', 4, '09:00', '17:00'), ('70707070I', 5, '09:00', '17:00');
 
--- Tareas de mantenimiento futuras para pruebas de invalidación en vacaciones
+-- Tareas de mantenimiento futuras para pruebas de invalidación en vacaciones y asuntos propios
 INSERT INTO "TareaMantenimiento" ("id_instalacion", "fecha", "hora_inicio", "hora_fin", "descripcion")
-VALUES (1, '2026-11-25', '09:00', '10:30', 'Corte y riego de césped');
+VALUES (1, '2026-12-01', '08:30', '10:00', 'Corte y riego de césped');
 INSERT INTO "TareaMantenimientoJardinero" ("id_tarea", "dni_jardinero")
 VALUES ((SELECT last_insert_rowid()), '70707070F');
 
 INSERT INTO "TareaMantenimiento" ("id_instalacion", "fecha", "hora_inicio", "hora_fin", "descripcion")
-VALUES (2, '2026-11-26', '10:00', '11:30', 'Mantenimiento de césped');
+VALUES (2, '2026-12-02', '09:00', '10:30', 'Resiembra y aireado de césped');
 INSERT INTO "TareaMantenimientoJardinero" ("id_tarea", "dni_jardinero")
 VALUES ((SELECT last_insert_rowid()), '70707070F');
+
+INSERT INTO "TareaMantenimiento" ("id_instalacion", "fecha", "hora_inicio", "hora_fin", "descripcion")
+VALUES (1, '2026-12-03', '10:00', '11:30', 'Tratamiento fitosanitario');
+INSERT INTO "TareaMantenimientoJardinero" ("id_tarea", "dni_jardinero")
+VALUES ((SELECT last_insert_rowid()), '70707070F');
+
+INSERT INTO "TareaMantenimiento" ("id_instalacion", "fecha", "hora_inicio", "hora_fin", "descripcion")
+VALUES (3, '2026-12-04', '11:00', '12:30', 'Revisión de drenaje y riego');
+INSERT INTO "TareaMantenimientoJardinero" ("id_tarea", "dni_jardinero")
+VALUES ((SELECT MAX(id_tarea) FROM TareaMantenimiento), '70707070F');
+INSERT INTO "TareaMantenimientoJardinero" ("id_tarea", "dni_jardinero")
+VALUES ((SELECT MAX(id_tarea) FROM TareaMantenimiento), '70707070K');

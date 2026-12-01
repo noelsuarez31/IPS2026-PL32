@@ -115,8 +115,7 @@ public class GestionLogSesion {
 	private static Path asegurarSesionIniciada() {
 		synchronized (LOCK) {
 			if (archivoSesionActual == null || !Files.exists(archivoSesionActual)) {
-				String usuarioParaArchivo = USUARIO_POR_DEFECTO.equals(usuarioActivo) ? null : usuarioActivo;
-				return iniciarNuevaSesion(usuarioParaArchivo);
+				return iniciarNuevaSesion(usuarioActivo);
 			}
 			return archivoSesionActual;
 		}
@@ -136,13 +135,16 @@ public class GestionLogSesion {
 	}
 
 	/**
-	 * Restablece el usuario activo al estado sin autenticar.
+	 * Restablece el usuario activo al estado sin autenticar y cierra la referencia
+	 * al archivo de la sesión saliente para que futuras acciones anónimas creen
+	 * su propio archivo independiente.
 	 */
 	public static void limpiarUsuarioActivo() {
 		synchronized (LOCK) {
 			usuarioActivo = USUARIO_POR_DEFECTO;
 			dniActivo = null;
 			rolActivo = ROL_POR_DEFECTO;
+			archivoSesionActual = null;
 		}
 	}
 
